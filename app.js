@@ -4,7 +4,7 @@ const byH=Object.fromEntries(ALL.map(w=>[w.h,w]));
 const OVR={"觉得":{"得":["de","(akhiran) dapat"],"觉":["jué","sedar, rasa"]},"没关系":{"系":["xi","ikat; hubung"]}};
 const SYN=[["这里","这儿"],["那里","那儿"],["哪里","哪儿"],["星期日","星期天"],["睡","睡觉"],["汉语","中文"],["病","生病"]];
 const syn=(a,b)=>a===b||SYN.some(g=>g.includes(a)&&g.includes(b));
-const SKILLS=[["card","Ingatan kad"],["meaning","Faham maksud"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"]];
+const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"]];
 
 /* ---------- storage ---------- */
 const KEY="hanzi-daily-v2";
@@ -56,14 +56,14 @@ const BADGES=[
  ["火","3 hari","berturut-turut",()=>bestStreak()>=3],
  ["周","7 hari","berturut-turut",()=>bestStreak()>=7],
  ["月","30 hari","berturut-turut",()=>bestStreak()>=30],
- ["满","Kuiz sempurna","10 / 10",()=>S.perfect>0],
+ ["满","Markah penuh","10 soalan+",()=>S.perfect>0],
  ["打","Jari pantas","50 taipan betul",()=>S.typed>=50],
  ["记","Ingatan kuat","50 diingat",()=>knownN()>=50],
  ["星","Bintang penuh","1 set 3 bintang",()=>SETS.some((s,i)=>setStars(i)===3)]];
 const skillStat=k=>{const s=S.sk[k]||[0,0];return{n:s[1],pct:s[1]?Math.round(s[0]/s[1]*100):null}};
 
 /* ---------- state & helpers ---------- */
-let view="home",setSel=0,scope="auto",lesson=null,cards=null,quiz=null,typ=null,tmode="copy",openWord=null,sure=false,audioNote="",pendingImport=null;
+let view="home",setSel=0,scope="auto",lesson=null,quiz=null,qlen=10,typ=null,tmode="copy",openWord=null,sure=false,audioNote="",pendingImport=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -116,11 +116,11 @@ function analysis(){
 // Cadangan langkah seterusnya.
 function mission(){
   const due=ALL.filter(needs).length;
-  if(due)return[`Ulang kaji ${Math.min(due,20)} kad yang perlu diulang`,"cards","due"];
+  if(due)return[`Ulang kaji ${Math.min(due,qlen)} perkataan yang perlu diulang`,"due",""];
   const w=analysis().sk.slice(-1)[0];
-  if(w&&w.pct<70){if(w.k==="type"||w.k==="listen")return[`Kuatkan ${w.l.toLowerCase()}: latihan menaip`,"go","type"];if(w.k!=="card")return[`Kuatkan ${w.l.toLowerCase()}: ambil kuiz`,"quiz",""]}
+  if(w&&w.pct<70){if(w.k==="type"||w.k==="listen")return[`Kuatkan ${w.l.toLowerCase()}: latihan menaip`,"go","type"];return[`Kuatkan ${w.l.toLowerCase()}: latihan kad`,"quiz",""]}
   const n=SETS.findIndex(s=>s.w.some(a=>!get(a[0]).learned));
-  return n>=0?[`Belajar Set ${n+1}: ${SETS[n].n}`,"pick",String(n)]:["Kekalkan prestasi: ambil kuiz","quiz",""];
+  return n>=0?[`Belajar Set ${n+1}: ${SETS[n].n}`,"pick",String(n)]:["Kekalkan prestasi: latihan kad","quiz",""];
 }
 function heroCard(){const L=levelOf(S.xp),t=S.days[today()]||0;return`<div class="hero stack tight">
 <div class="row" style="flex-wrap:nowrap"><div class="seal" aria-hidden="true">${L.l}</div><div style="flex:1;min-width:0"><h2>Tahap ${L.l} · ${title(L.l)}</h2><p class="small muted">${L.cur} / ${L.need} XP ke tahap seterusnya</p>${bar(L.cur/L.need)}</div></div>
@@ -140,7 +140,7 @@ learn(){
   if(openWord)return`<button class="btn" data-a="close" style="align-self:flex-start">← Kembali</button>${detail(byH[openWord])}`;
   if(lesson){const w=lesson.words[lesson.i],n=lesson.words.length;return`
 <div class="row between"><button class="btn" data-a="exit">← Set</button><span class="muted">${lesson.i+1} / ${n}</span></div>${bar((lesson.i+1)/n)}${detail(w)}
-<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="prev" ${lesson.i?"":"disabled"}>Sebelum</button><button class="btn primary block" data-a="next">${lesson.i<n-1?"Faham, seterusnya":"Selesai, mula kad imbas"}</button></div>`}
+<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="prev" ${lesson.i?"":"disabled"}>Sebelum</button><button class="btn primary block" data-a="next">${lesson.i<n-1?"Faham, seterusnya":"Selesai, mula latihan kad"}</button></div>`}
   const s=SETS[setSel];return`<h1>Belajar</h1>
 <label class="small muted">Pilih set (30 set)<select id="setsel">${SETS.map((x,i)=>`<option value="${i}" ${i===setSel?"selected":""}>Set ${i+1}: ${x.n}</option>`).join("")}</select></label>
 <div><p class="hz muted" lang="zh-CN">${s.zh}</p><h2>${s.n} · 10 perkataan</h2></div>
@@ -148,14 +148,12 @@ learn(){
 <button class="btn primary block" data-a="start">Mula belajar</button>
 <div class="panel words">${ALL.filter(w=>w.set===setSel).map(row).join("")}</div>`},
 review(){
-  if(cards)return cardView();
   if(quiz)return quizView();
   const due=ALL.filter(needs).length;return`<h1>Ulang kaji</h1>${scopeSelect()}
-<div class="panel stack tight"><h2>Kad imbas</h2><p class="muted small">Lihat Hanzi, ingat maksudnya, kemudian buka jawapan.</p>
-<button class="btn primary block" data-a="cards" data-v="scope">Mula ${Math.min(20,pool().length)} kad</button>
-<button class="btn block" data-a="cards" data-v="due" ${due?"":"disabled"}>Hanya yang perlu diulang (${due})</button></div>
-<div class="panel stack tight"><h2>Kuiz</h2><p class="muted small">10 soalan, empat pilihan: Hanzi, maksud dan pinyin.</p>
-<button class="btn primary block" data-a="quiz">Mula kuiz</button>${S.quiz?`<p class="small muted">Skor terakhir: ${esc(S.quiz)}</p>`:""}</div>`},
+<div class="panel stack tight"><h2>Latihan kad</h2><p class="muted small">Empat pilihan jawapan dengan soalan bercampur: Hanzi, pinyin, maksud, audio dan ayat. Betul atau salah ditunjukkan terus.</p>
+<div class="seg" aria-label="Bilangan soalan">${[10,20,30].map(n=>`<button data-a="qlen" data-v="${n}" aria-pressed="${qlen===n}">${n} soalan</button>`).join("")}</div>
+<button class="btn primary block" data-a="quiz">Mula ${Math.min(qlen,pool().length)} soalan</button>
+<button class="btn block" data-a="due" ${due?"":"disabled"}>Hanya yang perlu diulang (${due})</button>${S.quiz?`<p class="small muted">Markah terakhir: ${esc(S.quiz)}</p>`:""}</div>`},
 type(){
   if(typ)return typeShell();
   return`<h1>Latihan menaip</h1><p class="muted small">Taip jawapan dalam aksara Cina menggunakan keyboard Pinyin (Simplified) di telefon.</p>${scopeSelect()}
@@ -178,7 +176,7 @@ progress(){
 ${stat([[overall+"%","Penguasaan HSK 1"],[acc,"Ketepatan"],[active.filter(Boolean).length+"/14","Hari aktif"]])}
 <div class="panel"><h2>Peta kemahiran</h2>${radar()}</div>
 <div class="panel"><h2>💪 Kekuatan</h2>${list(A.strong,"Belum ada. Kemahiran atau topik dengan ketepatan 80% ke atas akan muncul selepas sekurang-kurangnya 5 cubaan.")}</div>
-<div class="panel"><h2>🎯 Perlu diperbaiki</h2>${list(A.weak,att[1]<5?"Cuba beberapa kad, kuiz atau taipan dahulu.":"Tiada yang bawah 70% setakat ini.")}</div>
+<div class="panel"><h2>🎯 Perlu diperbaiki</h2>${list(A.weak,att[1]<5?"Cuba latihan kad atau taipan dahulu.":"Tiada yang bawah 70% setakat ini.")}</div>
 <div class="panel stack tight"><h2>XP 14 hari</h2><div class="chart" role="img" aria-label="XP 14 hari lepas: ${active.join(", ")}">${active.map((x,i)=>`<div><i style="height:${x/max*70}px"></i>${new Date((today()-13+i)*864e5).getUTCDate()}</div>`).join("")}</div></div>
 ${hard.length?`<div class="panel words"><h2>Perkataan paling kerap silap</h2>${hard.map(row).join("")}</div>`:""}
 <h2>Lencana</h2><div class="badges">${BADGES.map(([c,l,d,f])=>`<div class="badge ${f()?"on":""}"><b>${c}</b>${l}<br>${d}</div>`).join("")}</div>
@@ -190,43 +188,59 @@ ${pendingImport?'<button class="btn primary" data-a="doimport">Ganti kemajuan se
 <div class="panel small"><h2>Pasang di telefon</h2><p>iPhone: buka dalam Safari › Share › Add to Home Screen.<br>Android: buka dalam Chrome › menu ⋮ › Install app.</p></div>`}
 };
 
-/* ---------- flashcards ---------- */
+/* ---------- latihan kad (empat pilihan) ---------- */
 function nextStreak(h){const r=get(h);return r.last!==2||r.due<=today()?r.streak+1:r.streak}
-const gap=h=>[7,7,14,30][Math.min(nextStreak(h),3)];
-function startCards(words){quiz=null;cards={q:words,shown:false,tally:[0,0,0],seen:new Set()}}
-function cardView(){
-  if(!cards.q.length){const t=cards.tally;return`<h1>Sesi selesai</h1>${stat([[t[2],"Ingat"],[t[1],"Ragu-ragu"],[t[0],"Kali lupa"]])}<button class="btn primary block" data-a="exit">Selesai</button><button class="btn block" data-a="go" data-v="progress">Lihat prestasi</button>`}
-  const w=cards.q[0];return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted">${cards.q.length} kad lagi</span></div>
-<button class="flip" data-a="flip" aria-label="${cards.shown?"Kad":"Buka jawapan"}">${tian(w.h)}</button>
-${cards.shown?`<div><p class="py">${w.p}</p><p class="ms">${w.m}</p></div><div class="panel ex"><p class="hz" lang="zh-CN">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p></div><div class="row">${audioBtn(w.h,"Sebutan")}</div>${note()}
-<div class="rate"><button class="r0" data-a="rate" data-v="0">Lupa<small>sesi ini juga</small></button><button class="r1" data-a="rate" data-v="1">Ragu-ragu<small>esok</small></button><button class="r2" data-a="rate" data-v="2">Ingat<small>${gap(w.h)} hari</small></button></div>`:'<p class="muted center">Apa maksudnya? Ketik kad untuk semak.</p>'}`}
-function rate(v){
-  const w=cards.q.shift(),g=gap(w.h),s=nextStreak(w.h),r=rec(w.h),first=!cards.seen.has(w.h);cards.seen.add(w.h);cards.tally[v]++;
-  // Hanya cubaan pertama dalam sesi dikira dalam analisis.
-  if(first)attempt(w,"card",v/2);
-  r.learned=true;
-  if(v===0){r.streak=0;r.lapses++;r.due=today();cards.q.splice(Math.min(3,cards.q.length),0,w)}
-  else if(v===1){r.streak=0;r.due=today()+1}
-  else{r.streak=s;r.due=today()+g}
-  r.last=v;cards.shown=false;gain(first?[2,5,10][v]:1);
+const gap=n=>[7,7,14,30][Math.min(n,3)];
+// Jenis soalan: arahan, kemahiran yang diuji, dan apa yang dipaparkan pada pilihan.
+const QT=[
+ {ask:"Apakah maksud perkataan ini?",sk:"meaning",opt:"m"},
+ {ask:"Perkataan Cina yang manakah bermaksud:",sk:"hanzi",opt:"h"},
+ {ask:"Hanzi yang manakah dibaca:",sk:"pinyin",opt:"h"},
+ {ask:"Apakah pinyin yang betul?",sk:"pinyin",opt:"p"},
+ {ask:"Dengar, kemudian pilih perkataannya.",sk:"listen",opt:"h"},
+ {ask:"Pilih perkataan untuk melengkapkan ayat.",sk:"sentence",opt:"h"}];
+function options(w){
+  // Utamakan pilihan yang sama panjang supaya jawapan tidak mudah diteka.
+  const src=shuffle(ALL).sort((a,b)=>(a.h.length!==w.h.length)-(b.h.length!==w.h.length)),same=pool().filter(x=>x.h.length===w.h.length);
+  const o=[w];
+  for(const x of [...shuffle(same),...src]){if(o.length===4)break;if(!o.includes(x)&&o.every(y=>!syn(x.h,y.h)&&x.m!==y.m&&x.p!==y.p&&!w.h.includes(x.h)&&!x.h.includes(w.h)))o.push(x)}
+  return shuffle(o);
 }
-
-/* ---------- quiz ---------- */
-function makeQuiz(){
-  const p=pool(),first=pick(10),types=shuffle([0,1,2,0,1,2,0,1,2,0]);
-  quiz={i:0,score:0,pick:null,missed:[],qs:shuffle(first).map((w,i)=>{
-    const src=p.length>=8?p:ALL;
-    const o=[w];for(const x of shuffle(src)){if(o.length===4)break;if(o.every(y=>!syn(x.h,y.h)&&x.m!==y.m&&x.p!==y.p))o.push(x)}
-    return{w,t:types[i],o:shuffle(o)}})};
+function startQuiz(words){
+  if(!words.length)return;
+  const audio="speechSynthesis"in window,ids=audio?[0,1,2,3,4,5]:[0,1,2,3,5];
+  let bag=[];const type=()=>{if(!bag.length)bag=shuffle(ids);return bag.pop()};
+  quiz={i:0,score:0,pick:null,missed:[],qs:words.map(w=>({w,t:type(),o:options(w)}))};
+  audioNote="";
 }
+const playQ=()=>{const q=quiz&&quiz.qs[quiz.i];if(q&&q.t===4)speak(q.w.h)};
 function quizView(){
   const n=quiz.qs.length;
-  if(quiz.i>=n)return`<h1>Keputusan kuiz</h1><div class="panel center"><p style="font-size:3rem;font-weight:700;color:var(--primary)">${quiz.score} / ${n}</p><p class="muted">${quiz.score===n?"Semua betul!":quiz.score>=n*.7?"Bagus, tinggal sikit lagi.":"Ulang sekali lagi, anda boleh."}</p></div>${quiz.missed.length?missedList(quiz.missed):""}<button class="btn primary block" data-a="quiz">Cuba lagi</button><button class="btn block" data-a="exit">Selesai</button>`;
-  const{w,t,o}=quiz.qs[quiz.i],done=quiz.pick!==null,ask=["Apakah maksud perkataan ini?","Perkataan Cina yang manakah bermaksud:","Hanzi yang manakah dibaca:"][t];
-  return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted">Soalan ${quiz.i+1} / ${n} · Skor ${quiz.score}</span></div>${bar((quiz.i+(done?1:0))/n)}<h2>${ask}</h2>
-${t===0?tian(w.h):`<div class="panel center" style="padding:32px 16px"><p style="font-size:1.8rem;font-weight:600">${t===1?w.m:w.p}</p></div>`}
-<div class="opts">${o.map((x,k)=>`<button class="${t?"hz":""} ${done?(x===w?"ok":x.h===quiz.pick?"no":""):""}" data-a="ans" data-v="${k}" ${done?"disabled":""}>${t?x.h:x.m}${done&&x===w?" ✓":done&&x.h===quiz.pick?" ✗":""}</button>`).join("")}</div>
-${done?`<div class="tip" role="status"><b>${quiz.pick===w.h?"Betul!":"Kurang tepat. Jawapan betul:"}</b><br><span class="hz" style="font-size:1.4rem">${w.h}</span> · ${w.p} · ${w.m}</div><button class="btn primary block" data-a="qnext">${quiz.i<n-1?"Soalan seterusnya":"Lihat keputusan"}</button>`:""}`}
+  if(quiz.i>=n){const pc=Math.round(quiz.score/n*100);return`<h1>Latihan selesai</h1><div class="panel center"><p style="font-size:3rem;font-weight:700;color:var(--primary)">${quiz.score} / ${n}</p><p><b>${pc}%</b></p><p class="muted">${pc===100?"Semua betul!":pc>=70?"Bagus, tinggal sikit lagi.":"Ulang sekali lagi, anda boleh."}</p></div>${quiz.missed.length?missedList(quiz.missed)+'<button class="btn primary block" data-a="retry">Ulang yang salah</button>':""}<button class="btn ${quiz.missed.length?"":"primary"} block" data-a="quiz">Latihan baharu</button><button class="btn block" data-a="exit">Selesai</button>`}
+  const q=quiz.qs[quiz.i],{w,t,o}=q,T=QT[t],done=quiz.pick!==null,good=quiz.pick===w.h;
+  const big=x=>`<div class="panel center" style="padding:28px 16px"><p style="font-size:1.8rem;font-weight:600">${x}</p></div>`;
+  const prompt=t===0||t===3?tian(w.h):t===1?big(w.m):t===2?big(w.p)
+    :t===4?`<div class="panel prompt"><button class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button></div>`
+    :`<div class="panel center"><p class="hz" lang="zh-CN" style="font-size:1.7rem;line-height:1.7">${w.ex.split(w.h).join("＿＿")}</p><p class="muted">${w.exm}</p></div>`;
+  return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted">Soalan ${quiz.i+1} / ${n} · Markah ${quiz.score}</span></div>${bar((quiz.i+(done?1:0))/n)}<h2>${T.ask}</h2>
+${prompt}${note()}
+<div class="opts">${o.map((x,k)=>`<button class="${T.opt==="h"?"hz":""} ${done?(x===w?"ok":x.h===quiz.pick?"no":""):""}" data-a="ans" data-v="${k}" ${done?"disabled":""}>${x[T.opt]}${done&&x===w?" ✓":done&&x.h===quiz.pick?" ✗":""}</button>`).join("")}</div>
+${done?`<div class="fb ${good?"ok":"bad"} center" role="status"><b>${good?"✓ Betul!":"✗ Salah. Jawapan betul:"}</b><br><span class="hz">${w.h}</span><br>${w.p} · ${w.m}</div>
+<div class="panel ex"><p class="hz" lang="zh-CN">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p></div>
+<div class="row">${audioBtn(w.h,"Sebutan")}${good&&!q.guess?'<button class="btn" data-a="guess">Saya teka tadi</button>':""}${q.guess?'<span class="small muted">Akan diulang esok.</span>':""}</div>
+<div class="sticky"><button class="btn primary block" data-a="qnext">${quiz.i<n-1?"Soalan seterusnya":"Lihat markah"}</button></div>`:""}`}
+function answerQuiz(k){
+  if(quiz.pick!==null)return;
+  const q=quiz.qs[quiz.i],w=q.w,x=q.o[k],good=x===w,s=nextStreak(w.h),r=rec(w.h);quiz.pick=x.h;
+  attempt(w,QT[q.t].sk,good?1:0);r.learned=true;
+  if(good){quiz.score++;r.streak=s;r.last=2;r.due=today()+gap(s);gain(10)}
+  else{quiz.missed.push(w);r.streak=0;r.last=0;r.lapses++;r.due=today();gain(2)}
+}
+// Jawapan yang diteka dianggap "ragu-ragu": ulang esok dan dikira separuh.
+function markGuess(){
+  const q=quiz.qs[quiz.i],r=rec(q.w.h),k=S.sk[QT[q.t].sk];
+  q.guess=true;r.last=1;r.streak=0;r.due=today()+1;r.ok-=.5;k[0]-=.5;save();
+}
 function lapse(w){const r=rec(w.h);r.lapses++;if(r.learned){r.last=0;r.streak=0;r.due=today()}}
 
 /* ---------- typing ---------- */
@@ -282,23 +296,23 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b||b.disabled)return;
   const a=b.dataset.a,v=b.dataset.v;let top=true;
   if(a==="say")return speak(v);
-  if(a==="go"){if(v===view)lesson=cards=quiz=typ=null;go(v)}
+  if(a==="go"){if(v===view)lesson=quiz=typ=null;go(v)}
   else if(a==="pick"){setSel=+v;lesson=null;go("learn")}
   else if(a==="start")lesson={words:ALL.filter(w=>w.set===setSel),i:0};
   else if(a==="prev")lesson.i--;
   else if(a==="next"){const r=rec(lesson.words[lesson.i].h);if(!r.learned){r.learned=true;gain(5)}
-    if(lesson.i<lesson.words.length-1)lesson.i++;else{startCards(lesson.words.slice());lesson=null;go("review")}}
+    if(lesson.i<lesson.words.length-1)lesson.i++;else{startQuiz(shuffle(lesson.words));lesson=null;go("review");render();window.scrollTo(0,0);return playQ()}}
   else if(a==="word")openWord=v;
   else if(a==="close")openWord=null;
-  else if(a==="exit"){lesson=cards=quiz=null;if(view==="type")typ=null}
-  else if(a==="cards"){const q=(v==="due"?ALL.filter(needs):pick(20)).sort((x,y)=>get(y.h).lapses-get(x.h).lapses).slice(0,20);startCards(q);go("review")}
-  else if(a==="flip"){if(cards.shown)return;cards.shown=true;top=false}
-  else if(a==="rate")rate(+v);
-  else if(a==="quiz"){cards=null;makeQuiz();go("review")}
-  else if(a==="ans"){if(quiz.pick!==null)return;const q=quiz.qs[quiz.i],x=q.o[+v],good=x===q.w;quiz.pick=x.h;
-    attempt(q.w,["meaning","hanzi","pinyin"][q.t],good?1:0);
-    if(good){quiz.score++;gain(10)}else{quiz.missed.push(q.w);lapse(q.w);gain(1)}top=false}
-  else if(a==="qnext"){quiz.i++;quiz.pick=null;if(quiz.i>=quiz.qs.length){S.quiz=quiz.score+" / "+quiz.qs.length;if(quiz.score===10)S.perfect++;save()}}
+  else if(a==="exit"){lesson=quiz=null;if(view==="type")typ=null}
+  else if(a==="qlen"){qlen=+v;top=false}
+  else if(a==="quiz"||a==="due"||a==="retry"){
+    startQuiz(a==="due"?shuffle(ALL.filter(needs)).slice(0,qlen):a==="retry"?shuffle(quiz.missed):pick(qlen));go("review");render();window.scrollTo(0,0);return playQ()}
+  else if(a==="ans"){answerQuiz(+v);top=false}
+  else if(a==="guess"){markGuess();top=false}
+  else if(a==="qnext"){quiz.i++;quiz.pick=null;audioNote="";const n=quiz.qs.length;
+    if(quiz.i>=n){S.quiz=quiz.score+" / "+n;if(quiz.score===n&&n>=10)S.perfect++;save()}
+    render();window.scrollTo(0,0);return playQ()}
   else if(a==="tmode"){tmode=v;top=false}
   else if(a==="tstart")return startType(pick(10));
   else if(a==="tagain")return startType(shuffle(typ.missed));
@@ -307,7 +321,7 @@ document.addEventListener("click",e=>{
     if(/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
     const u=URL.createObjectURL(f),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
   else if(a==="doimport"){S=Object.assign(blank(),pendingImport);pendingImport=null;save();toast("Sandaran dipulihkan.")}
-  else if(a==="reset"){if(sure){S=blank();cards=quiz=lesson=typ=null;sure=false;save()}else sure=true;top=false}
+  else if(a==="reset"){if(sure){S=blank();quiz=lesson=typ=null;sure=false;save()}else sure=true;top=false}
   if(a!=="reset")sure=false;
   render();if(top)window.scrollTo(0,0);
 });

@@ -3,6 +3,7 @@ const ALL=SETS.flatMap((s,i)=>s.w.map(a=>({h:a[0],p:a[1],m:a[2],tip:a[3],ex:a[4]
 const byH=Object.fromEntries(ALL.map(w=>[w.h,w]));
 const OVR={"觉得":{"得":["de","(akhiran) dapat"],"觉":["jué","sedar, rasa"]},"没关系":{"系":["xi","ikat; hubung"]}};
 const SYN=[["这里","这儿"],["那里","那儿"],["哪里","哪儿"],["星期日","星期天"],["睡","睡觉"],["汉语","中文"],["病","生病"]];
+const pic=w=>`<div class="pic" role="img" aria-label="Gambaran: ${w.m}">${PICS[w.h]}</div>`;
 const syn=(a,b)=>a===b||SYN.some(g=>g.includes(a)&&g.includes(b));
 const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"]];
 
@@ -84,21 +85,22 @@ function speak(t){
 }
 const audioBtn=(t,l)=>`<button class="btn" data-a="say" data-v="${esc(t)}">▶ ${l}</button>`;
 const note=()=>audioNote?`<p class="small muted" role="status">${audioNote}</p>`:"";
-const tian=h=>`<div class="tian"><div class="hz n${Math.min(4,h.length)}" lang="zh-CN">${h}</div></div>`;
+const tian=h=>`<div class="tian"><div lang="zh-CN" class="hz n${Math.min(4,h.length)}">${h}</div></div>`;
 const bar=f=>`<div class="bar"><i style="width:${Math.min(100,f*100)}%"></i></div>`;
 const stat=a=>`<div class="stats">${a.map(([n,l])=>`<div class="panel"><b>${n}</b><span>${l}</span></div>`).join("")}</div>`;
 function pill(h){const r=get(h);if(!r.learned)return'<span class="pill">Baharu</span>';if(r.last===0)return'<span class="pill bad">Lupa</span>';if(r.last===1)return'<span class="pill warn">Ragu-ragu</span>';if(r.last===2)return`<span class="pill good">${r.streak>=3?"Kukuh":"Ingat"}</span>`;return'<span class="pill">Dipelajari</span>'}
-const row=w=>`<button class="w" data-a="word" data-v="${w.h}"><span class="hz" lang="zh-CN">${w.h}</span><span class="mid">${w.p}<br><span class="muted small">${w.m}</span></span>${pill(w.h)}</button>`;
+const row=w=>`<button class="w" data-a="word" data-v="${w.h}"><span lang="zh-CN" class="hz">${w.h}</span><span class="mid">${w.p}<br><span class="muted small">${w.m}</span></span>${pill(w.h)}</button>`;
 const missedList=a=>`<h2>Perlu diulang</h2><div class="panel words">${a.map(row).join("")}</div>`;
 
 function detail(w){
   const cs=[...w.h],more=ALL.filter(x=>x!==w&&cs.some(c=>x.h.includes(c))).slice(0,4);
-  return`${tian(w.h)}
+  return`${pic(w)}
+${tian(w.h)}
 <div><p class="py">${w.p}</p><p class="ms">${w.m}</p></div>
 <div class="row" style="justify-content:center">${audioBtn(w.h,"Dengar perkataan")}</div>${note()}
-${cs.length>1?`<h2>Pecahan aksara</h2><div class="chars">${cs.map(c=>{const d=(OVR[w.h]&&OVR[w.h][c])||CHARS[c];return`<div class="panel"><div class="hz" lang="zh-CN">${c}</div><div>${d[0]}</div><div class="small muted">${d[1]}</div></div>`}).join("")}</div><p class="small muted">Pinyin aksara ialah bacaan asas. Dalam perkataan, nadanya boleh berubah.</p>`:""}
+${cs.length>1?`<h2>Pecahan aksara</h2><div class="chars">${cs.map(c=>{const d=(OVR[w.h]&&OVR[w.h][c])||CHARS[c];return`<div class="panel"><div lang="zh-CN" class="hz">${c}</div><div>${d[0]}</div><div class="small muted">${d[1]}</div></div>`}).join("")}</div><p class="small muted">Pinyin aksara ialah bacaan asas. Dalam perkataan, nadanya boleh berubah.</p>`:""}
 <div class="tip"><h2>Trik ingatan</h2><p>${w.tip}</p><p class="small muted">Alat bantu hafalan sahaja, bukan asal-usul aksara.</p></div>
-<div class="panel ex stack tight"><h2>Contoh ayat</h2><p class="hz" lang="zh-CN">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p><div>${audioBtn(w.ex,"Dengar ayat")}</div></div>
+<div class="panel ex stack tight"><h2>Contoh ayat</h2><p lang="zh-CN" class="hz">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p><div>${audioBtn(w.ex,"Dengar ayat")}</div></div>
 ${more.length?`<div class="panel words"><h2>Berkaitan</h2>${more.map(row).join("")}</div>`:""}`}
 
 function radar(){
@@ -125,12 +127,12 @@ function mission(){
 function heroCard(){const L=levelOf(S.xp),t=S.days[today()]||0;return`<div class="hero stack tight">
 <div class="row" style="flex-wrap:nowrap"><div class="seal" aria-hidden="true">${L.l}</div><div style="flex:1;min-width:0"><h2>Tahap ${L.l} · ${title(L.l)}</h2><p class="small muted">${L.cur} / ${L.need} XP ke tahap seterusnya</p>${bar(L.cur/L.need)}</div></div>
 <div class="row between small"><span>🔥 <b>${dayStreak()}</b> hari berturut</span><span>Hari ini <b>${t}</b> / ${GOAL} XP</span></div>${bar(t/GOAL)}</div>`}
-const mapView=()=>`<div class="map">${SETS.map((s,i)=>{const n=s.w.filter(a=>get(a[0]).learned).length,st=setStars(i);return`<button class="node ${n===10?"done":n?"started":""}" data-a="pick" data-v="${i}" aria-label="Set ${i+1} ${s.n}, ${n} daripada 10, ${st} bintang"><span class="hz" lang="zh-CN">${s.zh.slice(0,4)}</span><span>${i+1}. ${s.n}</span><span class="stars">${"★".repeat(st)}<i>${"★".repeat(3-st)}</i></span><span class="muted">${n}/10</span></button>`}).join("")}</div>`;
+const mapView=()=>`<div class="map">${SETS.map((s,i)=>{const n=s.w.filter(a=>get(a[0]).learned).length,st=setStars(i);return`<button class="node ${n===10?"done":n?"started":""}" data-a="pick" data-v="${i}" aria-label="Set ${i+1} ${s.n}, ${n} daripada 10, ${st} bintang"><span lang="zh-CN" class="hz">${s.zh.slice(0,4)}</span><span>${i+1}. ${s.n}</span><span class="stars">${"★".repeat(st)}<i>${"★".repeat(3-st)}</i></span><span class="muted">${n}/10</span></button>`}).join("")}</div>`;
 
 /* ---------- views ---------- */
 const V={
 home(){const h=new Date().getHours(),g=h<12?["早上好","Zǎoshang hǎo","Selamat pagi"]:h<18?["下午好","Xiàwǔ hǎo","Selamat petang"]:["晚上好","Wǎnshang hǎo","Selamat malam"],m=mission(),n=learnedN();
-return`<header><p class="small muted">Hanzi Daily — 每日汉字</p><h1><span class="hz" lang="zh-CN" style="font-size:2.4rem">${g[0]}！</span></h1><p class="muted">${g[1]} · ${g[2]}</p></header>
+return`<header><p class="small muted">Hanzi Daily — 每日汉字</p><h1><span lang="zh-CN" class="hz" style="font-size:2.4rem">${g[0]}！</span></h1><p class="muted">${g[1]} · ${g[2]}</p></header>
 ${heroCard()}
 <div class="panel stack tight"><h2>Misi seterusnya</h2><button class="btn primary block" data-a="${m[1]}" data-v="${m[2]}">${m[0]}</button></div>
 ${stat([[n,"Dipelajari"],[knownN(),"Diingat"],[ALL.filter(needs).length,"Perlu ulang kaji"]])}
@@ -138,12 +140,12 @@ ${stat([[n,"Dipelajari"],[knownN(),"Diingat"],[ALL.filter(needs).length,"Perlu u
 <h2>Peta perjalanan</h2>${mapView()}`},
 learn(){
   if(openWord)return`<button class="btn" data-a="close" style="align-self:flex-start">← Kembali</button>${detail(byH[openWord])}`;
-  if(lesson){const w=lesson.words[lesson.i],n=lesson.words.length;return`
-<div class="row between"><button class="btn" data-a="exit">← Set</button><span class="muted">${lesson.i+1} / ${n}</span></div>${bar((lesson.i+1)/n)}${detail(w)}
-<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="prev" ${lesson.i?"":"disabled"}>Sebelum</button><button class="btn primary block" data-a="next">${lesson.i<n-1?"Faham, seterusnya":"Selesai, mula latihan kad"}</button></div>`}
+  if(lesson){const w=lesson.words[lesson.i],n=lesson.words.length,steps=`<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="prev" ${lesson.i?"":"disabled"}>Sebelum</button><button class="btn primary block" data-a="next">${lesson.i<n-1?"Faham, seterusnya":"Selesai, mula latihan kad"}</button></div>`;return`
+<div class="row between"><button class="btn" data-a="exit">← Set</button><span class="muted">${lesson.i+1} / ${n}</span></div>${bar((lesson.i+1)/n)}${steps}<div class="stack lesson">${detail(w)}</div>
+${steps}`}
   const s=SETS[setSel];return`<h1>Belajar</h1>
 <label class="small muted">Pilih set (30 set)<select id="setsel">${SETS.map((x,i)=>`<option value="${i}" ${i===setSel?"selected":""}>Set ${i+1}: ${x.n}</option>`).join("")}</select></label>
-<div><p class="hz muted" lang="zh-CN">${s.zh}</p><h2>${s.n} · 10 perkataan</h2></div>
+<div><p lang="zh-CN" class="hz muted">${s.zh}</p><h2>${s.n} · 10 perkataan</h2></div>
 <div class="panel"><h2>Selepas set ini anda boleh</h2><p>${s.g}.</p></div>
 <button class="btn primary block" data-a="start">Mula belajar</button>
 <div class="panel words">${ALL.filter(w=>w.set===setSel).map(row).join("")}</div>`},
@@ -152,6 +154,7 @@ review(){
   const due=ALL.filter(needs).length;return`<h1>Ulang kaji</h1>${scopeSelect()}
 <div class="panel stack tight"><h2>Latihan kad</h2><p class="muted small">Empat pilihan jawapan dengan soalan bercampur: Hanzi, pinyin, maksud, audio dan ayat. Betul atau salah ditunjukkan terus.</p>
 <div class="seg" aria-label="Bilangan soalan">${[10,20,30].map(n=>`<button data-a="qlen" data-v="${n}" aria-pressed="${qlen===n}">${n} soalan</button>`).join("")}</div>
+<label class="row small"><input type="checkbox" id="audioq" ${S.audio!==false?"checked":""}> Sertakan soalan audio</label>
 <button class="btn primary block" data-a="quiz">Mula ${Math.min(qlen,pool().length)} soalan</button>
 <button class="btn block" data-a="due" ${due?"":"disabled"}>Hanya yang perlu diulang (${due})</button>${S.quiz?`<p class="small muted">Markah terakhir: ${esc(S.quiz)}</p>`:""}</div>`},
 type(){
@@ -208,11 +211,14 @@ function options(w){
 }
 function startQuiz(words){
   if(!words.length)return;
-  const audio="speechSynthesis"in window,ids=audio?[0,1,2,3,4,5]:[0,1,2,3,5];
+  const ids=audioOn()?[0,1,2,3,4,5]:[0,1,2,3,5];
   let bag=[];const type=()=>{if(!bag.length)bag=shuffle(ids);return bag.pop()};
   quiz={i:0,score:0,pick:null,missed:[],qs:words.map(w=>({w,t:type(),o:options(w)}))};
   audioNote="";
 }
+const audioOn=()=>"speechSynthesis"in window&&S.audio!==false;
+// Langkau audio: perkataan yang sama ditanya semula dalam bentuk bukan audio, tanpa penalti.
+function skipAudio(){const q=quiz.qs[quiz.i],ids=[0,1,2,3,5];q.t=ids[Math.random()*ids.length|0];q.o=options(q.w);audioNote="";if("speechSynthesis"in window)speechSynthesis.cancel()}
 const playQ=()=>{const q=quiz&&quiz.qs[quiz.i];if(q&&q.t===4)speak(q.w.h)};
 function quizView(){
   const n=quiz.qs.length;
@@ -220,15 +226,17 @@ function quizView(){
   const q=quiz.qs[quiz.i],{w,t,o}=q,T=QT[t],done=quiz.pick!==null,good=quiz.pick===w.h;
   const big=x=>`<div class="panel center" style="padding:28px 16px"><p style="font-size:1.8rem;font-weight:600">${x}</p></div>`;
   const prompt=t===0||t===3?tian(w.h):t===1?big(w.m):t===2?big(w.p)
-    :t===4?`<div class="panel prompt"><button class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button></div>`
-    :`<div class="panel center"><p class="hz" lang="zh-CN" style="font-size:1.7rem;line-height:1.7">${w.ex.split(w.h).join("＿＿")}</p><p class="muted">${w.exm}</p></div>`;
-  return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted">Soalan ${quiz.i+1} / ${n} · Markah ${quiz.score}</span></div>${bar((quiz.i+(done?1:0))/n)}<h2>${T.ask}</h2>
+    :t===4?`<div class="panel prompt"><button class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button><button class="btn" data-a="skip">Langkau audio ⏭</button></div>`
+    :`<div class="panel center"><p lang="zh-CN" class="hz" style="font-size:1.7rem;line-height:1.7">${w.ex.split(w.h).join("＿＿")}</p><p class="muted">${w.exm}</p></div>`;
+  return`<div class="stack quizq"><div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted">Soalan ${quiz.i+1} / ${n} · Markah ${quiz.score}</span></div>${bar((quiz.i+(done?1:0))/n)}<h2>${T.ask}</h2>
 ${prompt}${note()}
 <div class="opts">${o.map((x,k)=>`<button class="${T.opt==="h"?"hz":""} ${done?(x===w?"ok":x.h===quiz.pick?"no":""):""}" data-a="ans" data-v="${k}" ${done?"disabled":""}>${x[T.opt]}${done&&x===w?" ✓":done&&x.h===quiz.pick?" ✗":""}</button>`).join("")}</div>
-${done?`<div class="fb ${good?"ok":"bad"} center" role="status"><b>${good?"✓ Betul!":"✗ Salah. Jawapan betul:"}</b><br><span class="hz">${w.h}</span><br>${w.p} · ${w.m}</div>
-<div class="panel ex"><p class="hz" lang="zh-CN">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p></div>
+${done?`<div class="fb ${good?"ok":"bad"} center" role="status"><b>${good?"✓ Betul!":"✗ Salah. Jawapan betul:"}</b><br><span lang="zh-CN" class="hz">${w.h}</span><br>${w.p} · ${w.m}</div>
+<button class="btn primary block" id="qn" data-a="qnext">${quiz.i<n-1?"Soalan seterusnya":"Lihat markah"}</button>
+${pic(w)}
+<div class="panel ex"><p lang="zh-CN" class="hz">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p></div>
 <div class="row">${audioBtn(w.h,"Sebutan")}${good&&!q.guess?'<button class="btn" data-a="guess">Saya teka tadi</button>':""}${q.guess?'<span class="small muted">Akan diulang esok.</span>':""}</div>
-<div class="sticky"><button class="btn primary block" data-a="qnext">${quiz.i<n-1?"Soalan seterusnya":"Lihat markah"}</button></div>`:""}`}
+`:""}</div>`}
 function answerQuiz(k){
   if(quiz.pick!==null)return;
   const q=quiz.qs[quiz.i],w=q.w,x=q.o[k],good=x===w,s=nextStreak(w.h),r=rec(w.h);quiz.pick=x.h;
@@ -245,22 +253,22 @@ function lapse(w){const r=rec(w.h);r.lapses++;if(r.learned){r.last=0;r.streak=0;
 
 /* ---------- typing ---------- */
 function typeShell(){
-  if(typ.i>=typ.q.length){const n=typ.q.length;return`<h1>Latihan selesai</h1><div class="panel center"><p style="font-size:3rem;font-weight:700;color:var(--primary)">${n-typ.missed.length} / ${n}</p><p class="muted">betul pada cubaan pertama</p></div>${typ.missed.length?missedList(typ.missed)+'<button class="btn primary block" data-a="tagain">Ulang yang tersilap</button>':""}<button class="btn ${typ.missed.length?"":"primary"} block" data-a="tstart">Latihan baharu</button><button class="btn block" data-a="exit">Selesai</button>`}
+  if(typ.i>=typ.q.length){const n=typ.q.length;if(!n)return`<h1>Latihan selesai</h1><p class="muted">Semua soalan audio dilangkau.</p><button class="btn primary block" data-a="exit">Selesai</button>`;return`<h1>Latihan selesai</h1><div class="panel center"><p style="font-size:3rem;font-weight:700;color:var(--primary)">${n-typ.missed.length} / ${n}</p><p class="muted">betul pada cubaan pertama</p></div>${typ.missed.length?missedList(typ.missed)+'<button class="btn primary block" data-a="tagain">Ulang yang tersilap</button>':""}<button class="btn ${typ.missed.length?"":"primary"} block" data-a="tstart">Latihan baharu</button><button class="btn block" data-a="exit">Selesai</button>`}
   return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted" id="tn"></span></div><div class="bar"><i id="tb"></i></div><div class="panel prompt" id="tp"></div>
 <form id="tform" class="stack tight"><input id="tin" type="text" lang="zh-CN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam aksara Cina" placeholder="在这里打字"><div id="tf" role="status" aria-live="polite"></div><button class="btn primary block" id="tgo">Semak</button></form>
-<button class="btn" data-a="treveal" id="trv">Tunjuk jawapan</button>`}
+<button class="btn" data-a="treveal" id="trv">Tunjuk jawapan</button>${tmode==="audio"?'<button class="btn" data-a="tskip" id="tsk">Langkau audio ⏭</button>':""}`}
 // Kemas kini di tempat supaya keyboard telefon kekal terbuka.
 function paintType(){
   if(!typ||typ.i>=typ.q.length||!$("tp"))return;
   const w=typ.q[typ.i],n=typ.q.length,same=ALL.some(x=>x!==w&&x.p===w.p);
   $("tn").textContent=`${typ.i+1} / ${n}`;$("tb").style.width=(typ.i+(typ.done?1:0))/n*100+"%";
-  $("tp").innerHTML=tmode==="copy"?`<div class="hz" lang="zh-CN">${w.h}</div><div class="muted small">Taip semula perkataan ini</div>`
+  $("tp").innerHTML=tmode==="copy"?`<div lang="zh-CN" class="hz">${w.h}</div><div class="muted small">Taip semula perkataan ini</div>`
    :tmode==="pinyin"?`<div class="big">${w.p}</div><div class="muted">${w.m}</div>`
    :tmode==="meaning"?`<div class="big">${w.m}</div><div class="muted small">Taip dalam bahasa Cina (${w.h.length} aksara)</div>`
    :`<button type="button" class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button><div class="muted small">${same?"Petunjuk: "+w.m:"Taip apa yang anda dengar"}</div>`;
-  $("tgo").textContent=typ.done?(typ.i<n-1?"Seterusnya":"Lihat keputusan"):"Semak";$("trv").hidden=typ.done;
+  $("tgo").textContent=typ.done?(typ.i<n-1?"Seterusnya":"Lihat keputusan"):"Semak";$("trv").hidden=typ.done;if($("tsk"))$("tsk").hidden=typ.done;
 }
-const answer=w=>`<span class="hz" lang="zh-CN">${w.h}</span><br>${w.p} · ${w.m}`;
+const answer=w=>`<span lang="zh-CN" class="hz">${w.h}</span><br>${w.p} · ${w.m}`;
 const skillOf=()=>tmode==="audio"?"listen":"type";
 function miss(w){if(typ.tried)return;typ.tried=true;typ.missed.push(w);attempt(w,skillOf(),0);lapse(w);save()}
 const fb=(c,h)=>{$("tf").innerHTML=`<div class="fb ${c}">${h}</div>`};
@@ -280,7 +288,7 @@ function checkType(){
     if(!typ.tried){attempt(w,skillOf(),1);S.typed++;gain(tmode==="copy"?5:15)}else gain(2);
     return}
   miss(w);
-  fb("bad",`<b>Belum tepat.</b> Anda taip:<br><span class="hz" lang="zh-CN">${[...v].map((c,i)=>`<span class="ch ${c===w.h[i]?"":"x"}">${esc(c)}</span>`).join("")}</span><br>Cuba lagi, atau tunjuk jawapan.`);
+  fb("bad",`<b>Belum tepat.</b> Anda taip:<br><span lang="zh-CN" class="hz">${[...v].map((c,i)=>`<span class="ch ${c===w.h[i]?"":"x"}">${esc(c)}</span>`).join("")}</span><br>Cuba lagi, atau tunjuk jawapan.`);
 }
 function startType(words){typ={q:words,i:0,done:false,tried:false,missed:[]};render();window.scrollTo(0,0);$("tin").focus();if(tmode==="audio")speak(typ.q[0].h)}
 
@@ -308,7 +316,8 @@ document.addEventListener("click",e=>{
   else if(a==="qlen"){qlen=+v;top=false}
   else if(a==="quiz"||a==="due"||a==="retry"){
     startQuiz(a==="due"?shuffle(ALL.filter(needs)).slice(0,qlen):a==="retry"?shuffle(quiz.missed):pick(qlen));go("review");render();window.scrollTo(0,0);return playQ()}
-  else if(a==="ans"){answerQuiz(+v);top=false}
+  else if(a==="ans"){answerQuiz(+v);render();const n=$("qn");if(n)n.scrollIntoView({block:"nearest"});return}
+  else if(a==="skip"){if(quiz.pick===null)skipAudio();top=false}
   else if(a==="guess"){markGuess();top=false}
   else if(a==="qnext"){quiz.i++;quiz.pick=null;audioNote="";const n=quiz.qs.length;
     if(quiz.i>=n){S.quiz=quiz.score+" / "+n;if(quiz.score===n&&n>=10)S.perfect++;save()}
@@ -316,6 +325,7 @@ document.addEventListener("click",e=>{
   else if(a==="tmode"){tmode=v;top=false}
   else if(a==="tstart")return startType(pick(10));
   else if(a==="tagain")return startType(shuffle(typ.missed));
+  else if(a==="tskip"){if(!typ.tried)typ.q.splice(typ.i,1);else typ.i++;typ.i--;return nextType()}
   else if(a==="treveal"){const w=typ.q[typ.i];miss(w);typ.done=true;$("tin").readOnly=true;fb("warn",`<b>Jawapan:</b><br>${answer(w)}`);return paintType()}
   else if(a==="export"){const name="hanzi-daily-"+new Date().toISOString().slice(0,10)+".json",f=new File([JSON.stringify(S)],name,{type:"application/json"});
     if(/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
@@ -331,11 +341,12 @@ function clean(x){
   for(const h in x.w)if(byH[h]){const r=x.w[h]||{};out.w[h]={learned:!!r.learned,last:[0,1,2].includes(r.last)?r.last:null,streak:num(r.streak),due:Number.isFinite(r.due)?r.due:null,lapses:num(r.lapses),n:num(r.n),ok:num(r.ok)}}
   for(const[k]of SKILLS)if(Array.isArray(x.sk[k]))out.sk[k]=[num(x.sk[k][0]),num(x.sk[k][1])];
   for(const d in x.days)out.days[num(+d)]=num(x.days[d]);
-  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;return out;
+  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;return out;
 }
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="setsel"){setSel=+t.value;render()}
+  if(t.id==="audioq"){S.audio=t.checked;save()}
+  else if(t.id==="setsel"){setSel=+t.value;render()}
   else if(t.id==="scope"){scope=t.value;render()}
   else if(t.id==="imp"&&t.files[0])t.files[0].text().then(s=>{pendingImport=clean(JSON.parse(s));if(!pendingImport)throw 0;render()}).catch(()=>toast("Fail itu bukan sandaran Hanzi Daily."));
 });
@@ -344,7 +355,7 @@ document.addEventListener("compositionstart",()=>composing=true);
 document.addEventListener("compositionend",()=>composing=false);
 document.addEventListener("keydown",e=>{if(e.target.id==="tin"&&e.key==="Enter"&&(e.isComposing||composing||e.keyCode===229))e.preventDefault()});
 document.addEventListener("submit",e=>{e.preventDefault();if(typ&&!composing)checkType()});
-document.addEventListener("pointerdown",e=>{if(document.activeElement&&document.activeElement.id==="tin"&&e.target.closest("#tgo,#trv,#tp button"))e.preventDefault()});
+document.addEventListener("pointerdown",e=>{if(document.activeElement&&document.activeElement.id==="tin"&&e.target.closest("#tgo,#trv,#tsk,#tp button"))e.preventDefault()});
 document.addEventListener("focusin",e=>{if(e.target.id==="tin")document.body.classList.add("typing")});
 document.addEventListener("focusout",e=>{if(e.target.id==="tin")setTimeout(()=>{if(!document.activeElement||document.activeElement.id!=="tin")document.body.classList.remove("typing")},150)});
 const fromHash=()=>{const h=location.hash.slice(1);if(V.hasOwnProperty(h)&&h!==view){view=h;openWord=null}render()};

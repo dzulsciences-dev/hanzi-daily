@@ -5,11 +5,11 @@ const OVR={"觉得":{"得":["de","(akhiran) dapat"],"觉":["jué","sedar, rasa"]
 const SYN=[["这里","这儿"],["那里","那儿"],["哪里","哪儿"],["星期日","星期天"],["睡","睡觉"],["汉语","中文"],["病","生病"]];
 const pic=w=>`<div class="pic" role="img" aria-label="Gambaran: ${w.m}">${PICS[w.h]}</div>`;
 const syn=(a,b)=>a===b||SYN.some(g=>g.includes(a)&&g.includes(b));
-const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"]];
+const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"],["write","Menulis"]];
 
 /* ---------- storage ---------- */
 const KEY="hanzi-daily-v2";
-const blank=()=>({v:2,w:{},sk:{},days:{},xp:0,quiz:null,perfect:0,typed:0});
+const blank=()=>({v:2,w:{},sk:{},days:{},xp:0,quiz:null,perfect:0,typed:0,coins:0,theme:"oren",owned:["oren"],drills:[],bestScore:0,q:null,goal:null});
 let S=blank();
 const valid=x=>x&&x.v===2&&typeof x.w==="object"&&typeof x.days==="object"&&typeof x.sk==="object";
 try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))S=Object.assign(blank(),x)}catch(e){}
@@ -104,9 +104,9 @@ ${cs.length>1?`<h2>Pecahan aksara</h2><div class="chars">${cs.map(c=>{const d=(O
 ${more.length?`<div class="panel words"><h2>Berkaitan</h2>${more.map(row).join("")}</div>`:""}`}
 
 function radar(){
-  const cx=160,cy=125,R=82,pt=(i,r)=>{const a=-Math.PI/2+i*Math.PI/3;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]},poly=f=>SKILLS.map((s,i)=>pt(i,f(s,i)).map(n=>n.toFixed(1)).join(",")).join(" ");
+  const cx=160,cy=125,R=82,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/SKILLS.length;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]},poly=f=>SKILLS.map((s,i)=>pt(i,f(s,i)).map(n=>n.toFixed(1)).join(",")).join(" ");
   const desc=SKILLS.map(([k,l])=>{const s=skillStat(k);return l+" "+(s.pct===null?"belum diuji":s.pct+"%")}).join(", ");
-  return`<svg class="radar" viewBox="-16 0 352 250" role="img" aria-label="Carta kemahiran: ${desc}">${[.25,.5,.75,1].map(f=>`<polygon points="${poly(()=>R*f)}" fill="none" stroke="var(--line)"/>`).join("")}${SKILLS.map((s,i)=>`<line x1="${cx}" y1="${cy}" x2="${pt(i,R)[0]}" y2="${pt(i,R)[1]}" stroke="var(--line)"/>`).join("")}<polygon points="${poly(([k])=>R*(skillStat(k).pct||0)/100)}" fill="var(--accent)" fill-opacity=".35" stroke="var(--primary)" stroke-width="2"/>${SKILLS.map(([k,l],i)=>{const[x,y]=pt(i,R+18),s=skillStat(k);return`<text x="${x}" y="${y}" text-anchor="${i===0||i===3?"middle":i<3?"start":"end"}">${l}<tspan x="${x}" dy="13" fill="var(--primary)">${s.pct===null?"–":s.pct+"%"}</tspan></text>`}).join("")}</svg>`}
+  return`<svg class="radar" viewBox="-16 0 352 250" role="img" aria-label="Carta kemahiran: ${desc}">${[.25,.5,.75,1].map(f=>`<polygon points="${poly(()=>R*f)}" fill="none" stroke="var(--line)"/>`).join("")}${SKILLS.map((s,i)=>`<line x1="${cx}" y1="${cy}" x2="${pt(i,R)[0]}" y2="${pt(i,R)[1]}" stroke="var(--line)"/>`).join("")}<polygon points="${poly(([k])=>R*(skillStat(k).pct||0)/100)}" fill="var(--accent)" fill-opacity=".35" stroke="var(--primary)" stroke-width="2"/>${SKILLS.map(([k,l],i)=>{const[x,y]=pt(i,R+18),s=skillStat(k);return`<text x="${x}" y="${y}" text-anchor="${i===0?"middle":i<=SKILLS.length/2?"start":"end"}">${l}<tspan x="${x}" dy="13" fill="var(--primary)">${s.pct===null?"–":s.pct+"%"}</tspan></text>`}).join("")}</svg>`}
 
 function analysis(){
   const sk=SKILLS.map(([k,l])=>({k,l,...skillStat(k)})).filter(s=>s.n>=5).sort((a,b)=>b.pct-a.pct);
@@ -240,7 +240,7 @@ ${pic(w)}
 function answerQuiz(k){
   if(quiz.pick!==null)return;
   const q=quiz.qs[quiz.i],w=q.w,x=q.o[k],good=x===w,s=nextStreak(w.h),r=rec(w.h);quiz.pick=x.h;
-  attempt(w,QT[q.t].sk,good?1:0);r.learned=true;
+  attempt(w,QT[q.t].sk,good?1:0);if(!r.learned){r.learned=true;quest("learn")}if(good)quest("correct");
   if(good){quiz.score++;r.streak=s;r.last=2;r.due=today()+gap(s);gain(10)}
   else{quiz.missed.push(w);r.streak=0;r.last=0;r.lapses++;r.due=today();gain(2)}
 }
@@ -255,7 +255,7 @@ function lapse(w){const r=rec(w.h);r.lapses++;if(r.learned){r.last=0;r.streak=0;
 function typeShell(){
   if(typ.i>=typ.q.length){const n=typ.q.length;if(!n)return`<h1>Latihan selesai</h1><p class="muted">Semua soalan audio dilangkau.</p><button class="btn primary block" data-a="exit">Selesai</button>`;return`<h1>Latihan selesai</h1><div class="panel center"><p style="font-size:3rem;font-weight:700;color:var(--primary)">${n-typ.missed.length} / ${n}</p><p class="muted">betul pada cubaan pertama</p></div>${typ.missed.length?missedList(typ.missed)+'<button class="btn primary block" data-a="tagain">Ulang yang tersilap</button>':""}<button class="btn ${typ.missed.length?"":"primary"} block" data-a="tstart">Latihan baharu</button><button class="btn block" data-a="exit">Selesai</button>`}
   return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted" id="tn"></span></div><div class="bar"><i id="tb"></i></div><div class="panel prompt" id="tp"></div>
-<form id="tform" class="stack tight"><input id="tin" type="text" lang="zh-CN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam aksara Cina" placeholder="在这里打字"><div id="tf" role="status" aria-live="polite"></div><button class="btn primary block" id="tgo">Semak</button></form>
+<form id="tform" class="stack tight"><input id="tin" class="hzin" type="text" lang="zh-CN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam aksara Cina" placeholder="在这里打字"><div id="tf" role="status" aria-live="polite"></div><button class="btn primary block" id="tgo">Semak</button></form>
 <button class="btn" data-a="treveal" id="trv">Tunjuk jawapan</button>${tmode==="audio"?'<button class="btn" data-a="tskip" id="tsk">Langkau audio ⏭</button>':""}`}
 // Kemas kini di tempat supaya keyboard telefon kekal terbuka.
 function paintType(){
@@ -285,7 +285,7 @@ function checkType(){
   if(/[a-zA-Z]/.test(v))return fb("warn","Masih ada huruf rumi. Tukar ke keyboard Pinyin dan pilih aksara daripada senarai calon.");
   if(v===w.h||(tmode==="meaning"&&syn(v,w.h))){
     typ.done=true;$("tin").readOnly=true;fb("ok",`<b>✓ Betul!</b><br>${answer(w)}`);paintType();
-    if(!typ.tried){attempt(w,skillOf(),1);S.typed++;gain(tmode==="copy"?5:15)}else gain(2);
+    if(!typ.tried){attempt(w,skillOf(),1);quest("correct");S.typed++;gain(tmode==="copy"?5:15)}else gain(2);
     return}
   miss(w);
   fb("bad",`<b>Belum tepat.</b> Anda taip:<br><span lang="zh-CN" class="hz">${[...v].map((c,i)=>`<span class="ch ${c===w.h[i]?"":"x"}">${esc(c)}</span>`).join("")}</span><br>Cuba lagi, atau tunjuk jawapan.`);
@@ -296,7 +296,7 @@ function startType(words){typ={q:words,i:0,done:false,tried:false,missed:[]};ren
 function render(){
   document.body.classList.remove("typing");
   $("app").innerHTML=V[view]();
-  $("nav").innerHTML=[["home","家","Utama"],["learn","学","Belajar"],["review","练","Ulang kaji"],["type","打","Taip"],["progress","进","Prestasi"]].map(([v,i,l])=>`<button data-a="go" data-v="${v}" ${view===v?'aria-current="page"':""}><span aria-hidden="true">${i}</span>${l}</button>`).join("");
+  $("nav").innerHTML=[["home","家","Misi"],["learn","学","Belajar"],["review","练","Ulang kaji"],["type","打","Taip"],["drill","冲","Drill"],["progress","进","Prestasi"]].map(([v,i,l])=>`<button data-a="go" data-v="${v}" ${view===v?'aria-current="page"':""}><span aria-hidden="true">${i}</span>${l}</button>`).join("");
   if(view==="type")paintType();
 }
 function go(v){view=v;openWord=null;sure=false;audioNote="";pendingImport=null;if(location.hash!=="#"+v)history.replaceState(null,"","#"+v)}
@@ -304,11 +304,11 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b||b.disabled)return;
   const a=b.dataset.a,v=b.dataset.v;let top=true;
   if(a==="say")return speak(v);
-  if(a==="go"){if(v===view)lesson=quiz=typ=null;go(v)}
+  if(a==="go"){if(v===view){lesson=quiz=typ=null;if(drill&&drill.state==="end"||v!=="drill")drill=null}go(v)}
   else if(a==="pick"){setSel=+v;lesson=null;go("learn")}
   else if(a==="start")lesson={words:ALL.filter(w=>w.set===setSel),i:0};
   else if(a==="prev")lesson.i--;
-  else if(a==="next"){const r=rec(lesson.words[lesson.i].h);if(!r.learned){r.learned=true;gain(5)}
+  else if(a==="next"){const r=rec(lesson.words[lesson.i].h);if(!r.learned){r.learned=true;quest("learn");gain(5)}
     if(lesson.i<lesson.words.length-1)lesson.i++;else{startQuiz(shuffle(lesson.words));lesson=null;go("review");render();window.scrollTo(0,0);return playQ()}}
   else if(a==="word")openWord=v;
   else if(a==="close")openWord=null;
@@ -331,7 +331,7 @@ document.addEventListener("click",e=>{
     if(/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
     const u=URL.createObjectURL(f),l=document.createElement("a");l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
   else if(a==="doimport"){S=Object.assign(blank(),pendingImport);pendingImport=null;save();toast("Sandaran dipulihkan.")}
-  else if(a==="reset"){if(sure){S=blank();quiz=lesson=typ=null;sure=false;save()}else sure=true;top=false}
+  else if(a==="reset"){if(sure){S=blank();quiz=lesson=typ=drill=null;sure=false;save()}else sure=true;top=false}
   if(a!=="reset")sure=false;
   render();if(top)window.scrollTo(0,0);
 });
@@ -341,7 +341,10 @@ function clean(x){
   for(const h in x.w)if(byH[h]){const r=x.w[h]||{};out.w[h]={learned:!!r.learned,last:[0,1,2].includes(r.last)?r.last:null,streak:num(r.streak),due:Number.isFinite(r.due)?r.due:null,lapses:num(r.lapses),n:num(r.n),ok:num(r.ok)}}
   for(const[k]of SKILLS)if(Array.isArray(x.sk[k]))out.sk[k]=[num(x.sk[k][0]),num(x.sk[k][1])];
   for(const d in x.days)out.days[num(+d)]=num(x.days[d]);
-  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;return out;
+  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.dwrite=x.dwrite!==false;out.dtype=x.dtype!==false;out.coins=num(x.coins);out.bestScore=num(x.bestScore);
+  out.owned=THEMES.map(t=>t[0]).filter(k=>k==="oren"||(Array.isArray(x.owned)&&x.owned.includes(k)));out.theme=out.owned.includes(x.theme)?x.theme:"oren";
+  out.drills=(Array.isArray(x.drills)?x.drills:[]).slice(-60).map(d=>({d:num(d.d),l:[0,1,2].includes(d.l)?d.l:0,acc:num(d.acc),m:["🥇","🥈","🥉"].includes(d.m)?d.m:"🥉",s:num(d.s)}));
+  if(x.goal&&Number.isFinite(x.goal.date))out.goal={date:x.goal.date,reward:String(x.goal.reward||"").slice(0,60)};out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;return out;
 }
 document.addEventListener("change",e=>{
   const t=e.target;
@@ -353,13 +356,10 @@ document.addEventListener("change",e=>{
 let composing=false;
 document.addEventListener("compositionstart",()=>composing=true);
 document.addEventListener("compositionend",()=>composing=false);
-document.addEventListener("keydown",e=>{if(e.target.id==="tin"&&e.key==="Enter"&&(e.isComposing||composing||e.keyCode===229))e.preventDefault()});
-document.addEventListener("submit",e=>{e.preventDefault();if(typ&&!composing)checkType()});
+document.addEventListener("keydown",e=>{if(e.target.classList.contains("hzin")&&e.key==="Enter"&&(e.isComposing||composing||e.keyCode===229))e.preventDefault()});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="tform"&&typ&&!composing)checkType()});
 document.addEventListener("pointerdown",e=>{if(document.activeElement&&document.activeElement.id==="tin"&&e.target.closest("#tgo,#trv,#tsk,#tp button"))e.preventDefault()});
-document.addEventListener("focusin",e=>{if(e.target.id==="tin")document.body.classList.add("typing")});
-document.addEventListener("focusout",e=>{if(e.target.id==="tin")setTimeout(()=>{if(!document.activeElement||document.activeElement.id!=="tin")document.body.classList.remove("typing")},150)});
-const fromHash=()=>{const h=location.hash.slice(1);if(V.hasOwnProperty(h)&&h!==view){view=h;openWord=null}render()};
-addEventListener("hashchange",fromHash);
-fromHash();
+document.addEventListener("focusin",e=>{if(e.target.classList.contains("hzin"))document.body.classList.add("typing")});
+document.addEventListener("focusout",e=>{if(e.target.classList.contains("hzin"))setTimeout(()=>{if(!document.activeElement||!document.activeElement.classList.contains("hzin"))document.body.classList.remove("typing")},150)});
 if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});

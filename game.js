@@ -21,6 +21,7 @@ function applyTheme(){document.documentElement.dataset.theme=S.theme||"oren";con
 V.home=()=>{
   const q=day(),g=target(),n=learnedN(),left=g.date-today(),list=quests(),done=list.filter(x=>x[2]>=x[3]).length,per=quota();
   return`<header class="row between"><div><p class="small muted">Hanzi Daily — 每日汉字</p><h1 class="hz" lang="zh-CN" style="font-size:2rem">${new Date().getHours()<12?"早上好":new Date().getHours()<18?"下午好":"晚上好"}！</h1></div><span class="coin">🪙 ${S.coins}</span></header>
+${stage()}
 ${heroCard()}
 <section class="goal stack tight"><div class="row between"><h2>🏁 Sasaran saya</h2><b>${left>0?left+" hari lagi":left===0?"Hari terakhir":"Tarikh sudah lepas"}</b></div>
 <p><b class="huge">${n}</b> / 300 perkataan</p>${bar(n/300)}
@@ -99,7 +100,7 @@ function finishDrill(won){
   let medal="",coins=0,xp=0;
   if(won){
     medal=acc>=90?"🥇":acc>=75?"🥈":"🥉";
-    coins=n*L[6]+(acc>=90?30:acc>=75?15:5);xp=n*5*L[6];
+    coins=Math.round((n*L[6]+(acc>=90?30:acc>=75?15:5))*(1+heroBonus()/100));xp=n*5*L[6];
     S.coins+=coins;S.drills.push({d:today(),l:drill.lvl,acc,m:medal,s:drill.score});S.drills=S.drills.slice(-60);quest("drill");gain(xp);
   }
   S.bestScore=Math.max(S.bestScore,drill.score);save();
@@ -115,7 +116,7 @@ V.drill=()=>{
 <div class="panel stack tight small"><label class="row"><input type="checkbox" id="dwrite" ${S.dwrite!==false?"checked":""}> ✍️ Menulis dengan jari</label><label class="row"><input type="checkbox" id="dtype" ${S.dtype!==false?"checked":""}> ⌨️ Menaip dengan keyboard Pinyin</label><label class="row"><input type="checkbox" id="audioq" ${S.audio!==false?"checked":""}> 🔊 Soalan audio (tahap Gila)</label></div>
 <button class="drillbtn" data-g="start"><span>⚡</span><b>Mula Drill</b><small>${LEVELS[dlvl][0]}</small></button>
 <section class="panel stack tight"><h2>🏆 Bilik trofi</h2><p class="small">Skor terbaik: <b>${S.bestScore}</b> · Drill ditamatkan: <b>${S.drills.length}</b></p>${t.length?`<div class="trophies">${t.map(x=>`<div><b>${x.m}</b>${LEVELS[x.l][0].split(" ")[0]}<br>${x.acc}%</div>`).join("")}</div>`:'<p class="small muted">Tamatkan drill pertama untuk dapat pingat.</p>'}</section>`}
-  if(drill.state==="end"){const r=drill.result;return`<div class="result ${r.won?"win":""}"><p class="medal">${r.won?r.medal:"💔"}</p><h1>${r.won?"Drill tamat!":"Nyawa habis"}</h1><p>${r.won?"Anda siapkan semua "+drill.total+" soalan.":"Anda siapkan "+drill.cleared+" daripada "+drill.total+" soalan. Cuba lagi!"}</p></div>
+  if(drill.state==="end"){const r=drill.result;return`<div class="result ${r.won?"win":""}"><div class="battle ${r.won?"cheer":"hurt"}">${heroArt()}</div><p class="medal">${r.won?r.medal:"💔"}</p><h1>${r.won?"Drill tamat!":"Nyawa habis"}</h1><p>${r.won?"Anda siapkan semua "+drill.total+" soalan.":"Anda siapkan "+drill.cleared+" daripada "+drill.total+" soalan. Cuba lagi!"}</p></div>
 ${stat([[r.acc+"%","Betul kali pertama"],[drill.best,"Kombo terbaik"],[drill.score,"Skor"]])}
 ${r.won?(r.open?`<div class="reward"><p>🪙 +${r.coins} syiling</p><p>✨ +${r.xp} XP</p><p class="small">${r.mins} minit usaha. Padu!</p></div>`:'<button class="chest ready" data-g="open"><span>🎁</span>Ketik untuk buka ganjaran</button>'):""}
 ${drill.missed.length?missedList(drill.missed):""}
@@ -124,7 +125,7 @@ ${drill.missed.length?missedList(drill.missed):""}
   const head=`<div class="row between"><button class="btn" data-g="quit">← Henti</button><span>${L[5]?"❤️".repeat(Math.max(0,drill.lives))+"🖤".repeat(L[5]-Math.max(0,drill.lives)):"✅ "+drill.cleared+"/"+drill.total}</span><b class="combo">🔥 ${drill.combo}</b></div>${bar(drill.cleared/drill.total)}
 <div class="timer"><i id="tm" style="width:${drill.left/drill.max*100}%"></i></div><p class="small muted row between"><span id="ts">${Math.ceil(drill.left)}s</span><span>Skor ${drill.score}${drill.combo>=5?" · ×"+Math.min(3,1+Math.floor(drill.combo/5)):""}</span></p>`;
   const big=x=>`<div class="panel center" style="padding:20px 12px"><p style="font-size:1.6rem;font-weight:600">${x}</p></div>`;
-  if(fbk){const g=drill.last.good;return head+`<div class="fb ${g?"ok":"bad"} center" role="status"><b>${g?"✓ Betul!":"✗ "+(drill.last.why||"Salah")+". Jawapan:"}</b><br><span class="hz" lang="zh-CN">${w.h}</span><br>${w.p} · ${w.m}</div>${pic(w)}<button class="btn primary block" id="dn" data-g="next">Seterusnya</button>`}
+  if(fbk){const g=drill.last.good;return head+`<div class="fb ${g?"ok":"bad"} center" role="status"><b>${g?"✓ Betul!":"✗ "+(drill.last.why||"Salah")+". Jawapan:"}</b><br><span class="hz" lang="zh-CN">${w.h}</span><br>${w.p} · ${w.m}</div><div class="duo"><div class="battle ${g?"attack":"hurt"}">${heroArt()}</div>${pic(w)}</div><button class="btn primary block" id="dn" data-g="next">Seterusnya</button>`}
   if(t==="w")return head+`<h2>✍️ Tulis perkataan ini</h2>${big(w.p+"<br><small>"+w.m+"</small>")}<p class="center muted small" id="wc"></p><div class="pad" id="pad" aria-label="Ruang menulis"></div><div class="row" style="flex-wrap:nowrap"><button class="btn block" data-g="hint">💡 Tunjuk stroke</button><button class="btn block" data-g="giveup">Tak ingat</button></div>`;
   if(t==="t")return head+`<h2>⌨️ Taip dalam aksara Cina</h2>${big(w.m+"<br><small>"+w.p+"</small>")}<form id="dform" class="stack tight"><input id="din" class="hzin" type="text" lang="zh-CN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam aksara Cina" placeholder="在这里打字"><p id="dw" class="small muted center"></p><button class="btn primary block">Semak</button></form><button class="btn" data-g="giveup">Tak ingat</button>`;
   const T=QT[t],prompt=t===0||t===3?`<div class="dtian">${tian(w.h)}</div>`:t===1?big(w.m):t===2?big(w.p):t===4?`<div class="panel prompt"><button class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button><button class="btn" data-g="skipaudio">Langkau audio ⏭</button></div>`:`<div class="panel center"><p class="hz" lang="zh-CN" style="font-size:1.5rem">${w.ex.split(w.h).join("＿＿")}</p><p class="muted small">${w.exm}</p></div>`;

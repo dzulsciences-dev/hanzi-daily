@@ -9,7 +9,7 @@ const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi"
 
 /* ---------- storage ---------- */
 const KEY="hanzi-daily-v2";
-const blank=()=>({v:2,w:{},sk:{},days:{},xp:0,quiz:null,perfect:0,typed:0,coins:0,theme:"oren",owned:["oren"],drills:[],bestScore:0,q:null,goal:null});
+const blank=()=>({v:2,w:{},sk:{},days:{},xp:0,quiz:null,perfect:0,typed:0,coins:0,theme:"oren",owned:["oren"],drills:[],bestScore:0,q:null,goal:null,hero:null});
 let S=blank();
 const valid=x=>x&&x.v===2&&typeof x.w==="object"&&typeof x.days==="object"&&typeof x.sk==="object";
 try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))S=Object.assign(blank(),x)}catch(e){}
@@ -344,7 +344,7 @@ function clean(x){
   out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.dwrite=x.dwrite!==false;out.dtype=x.dtype!==false;out.coins=num(x.coins);out.bestScore=num(x.bestScore);
   out.owned=THEMES.map(t=>t[0]).filter(k=>k==="oren"||(Array.isArray(x.owned)&&x.owned.includes(k)));out.theme=out.owned.includes(x.theme)?x.theme:"oren";
   out.drills=(Array.isArray(x.drills)?x.drills:[]).slice(-60).map(d=>({d:num(d.d),l:[0,1,2].includes(d.l)?d.l:0,acc:num(d.acc),m:["🥇","🥈","🥉"].includes(d.m)?d.m:"🥉",s:num(d.s)}));
-  if(x.goal&&Number.isFinite(x.goal.date))out.goal={date:x.goal.date,reward:String(x.goal.reward||"").slice(0,60)};out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;return out;
+  if(x.goal&&Number.isFinite(x.goal.date))out.goal={date:x.goal.date,reward:String(x.goal.reward||"").slice(0,60)};out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;out.hero=cleanHero(x.hero);return out;
 }
 document.addEventListener("change",e=>{
   const t=e.target;

@@ -5,7 +5,7 @@ const OVR={"觉得":{"得":["de","(akhiran) dapat"],"觉":["jué","sedar, rasa"]
 const SYN=[["这里","这儿"],["那里","那儿"],["哪里","哪儿"],["星期日","星期天"],["睡","睡觉"],["汉语","中文"],["病","生病"]];
 const pic=w=>`<div class="pic" role="img" aria-label="Gambaran: ${w.m}">${PICS[w.h]}</div>`;
 const syn=(a,b)=>a===b||SYN.some(g=>g.includes(a)&&g.includes(b));
-const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"],["write","Menulis"]];
+const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Taip Hanzi"],["pytype","Taip pinyin"],["listen","Mendengar"]];
 
 /* ---------- storage ---------- */
 const KEY="hanzi-daily-v2";
@@ -13,6 +13,8 @@ const blank=()=>({v:2,w:{},sk:{},days:{},xp:0,quiz:null,perfect:0,typed:0,coins:
 let S=blank();
 const valid=x=>x&&x.v===2&&typeof x.w==="object"&&typeof x.days==="object"&&typeof x.sk==="object";
 try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))S=Object.assign(blank(),x)}catch(e){}
+// Latihan menulis telah dibuang: buang rekod lamanya.
+delete S.sk.write;delete S.dwrite;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Kemajuan tidak dapat disimpan pada peranti ini.")}};
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)};
 const fresh=()=>({learned:false,last:null,streak:0,due:null,lapses:0,n:0,ok:0});
@@ -120,7 +122,7 @@ function mission(){
   const due=ALL.filter(needs).length;
   if(due)return[`Ulang kaji ${Math.min(due,qlen)} perkataan yang perlu diulang`,"due",""];
   const w=analysis().sk.slice(-1)[0];
-  if(w&&w.pct<70){if(w.k==="type"||w.k==="listen")return[`Kuatkan ${w.l.toLowerCase()}: latihan menaip`,"go","type"];return[`Kuatkan ${w.l.toLowerCase()}: latihan kad`,"quiz",""]}
+  if(w&&w.pct<70){if(w.k==="type"||w.k==="pytype"||w.k==="listen")return[`Kuatkan ${w.l.toLowerCase()}: latihan menaip`,"go","type"];return[`Kuatkan ${w.l.toLowerCase()}: latihan kad`,"quiz",""]}
   const n=SETS.findIndex(s=>s.w.some(a=>!get(a[0]).learned));
   return n>=0?[`Belajar Set ${n+1}: ${SETS[n].n}`,"pick",String(n)]:["Kekalkan prestasi: latihan kad","quiz",""];
 }
@@ -159,10 +161,14 @@ review(){
 <button class="btn block" data-a="due" ${due?"":"disabled"}>Hanya yang perlu diulang (${due})</button>${S.quiz?`<p class="small muted">Markah terakhir: ${esc(S.quiz)}</p>`:""}</div>`},
 type(){
   if(typ)return typeShell();
-  return`<h1>Latihan menaip</h1><p class="muted small">Taip jawapan dalam aksara Cina menggunakan keyboard Pinyin (Simplified) di telefon.</p>${scopeSelect()}
+  return`<h1>Latihan menaip</h1><p class="muted small">Taip Hanzi dengan keyboard Pinyin (Simplified), atau taip pinyin dengan huruf rumi untuk menghafal bunyi dan nada.</p>${scopeSelect()}
 <div class="panel stack tight"><h2>Apa yang dipaparkan?</h2>
+<p class="small"><b>⌨️ Taip Hanzi</b> (keyboard Pinyin Cina)</p>
 <div class="seg">${[["copy","Hanzi"],["pinyin","Pinyin"],["meaning","Maksud"],["audio","Audio"]].map(([v,l])=>`<button data-a="tmode" data-v="${v}" aria-pressed="${tmode===v}">${l}</button>`).join("")}</div>
-<p class="small muted">${{copy:"Paling mudah: lihat Hanzi dan taip semula.",pinyin:"Lihat pinyin dan maksud, pilih aksara yang betul.",meaning:"Lihat maksud Melayu sahaja, ingat dan taip perkataannya.",audio:"Dengar sebutan, kemudian taip apa yang didengar."}[tmode]}</p>
+<p class="small"><b>🔤 Taip pinyin</b> (keyboard huruf rumi)</p>
+<div class="seg">${[["pyh","Lihat Hanzi"],["pym","Lihat maksud"],["pya","Dengar"]].map(([v,l])=>`<button data-a="tmode" data-v="${v}" aria-pressed="${tmode===v}">${l}</button>`).join("")}</div>
+<p class="small muted">${{copy:"Paling mudah: lihat Hanzi dan taip semula.",pinyin:"Lihat pinyin dan maksud, pilih aksara yang betul.",meaning:"Lihat maksud Melayu sahaja, ingat dan taip perkataannya.",audio:"Dengar sebutan, kemudian taip apa yang didengar.",pyh:"Hafal bunyi: lihat Hanzi, taip pinyinnya.",pym:"Hafalan penuh: lihat maksud Melayu, ingat perkataan dan taip pinyinnya.",pya:"Dengar sebutan, kemudian taip pinyinnya."}[tmode]}</p>
+${isPy()?tonesBox():""}
 <button class="btn primary block" data-a="tstart">Mula menaip ${Math.min(10,pool().length)} perkataan</button></div>
 <div class="panel"><h2>Belum ada keyboard Cina?</h2>
 <details><summary>iPhone</summary><ol><li>Buka Settings › General › Keyboard › Keyboards.</li><li>Pilih Add New Keyboard › Chinese, Simplified.</li><li>Pilih Pinyin – Simplified.</li><li>Semasa menaip, tekan ikon 🌐 untuk tukar keyboard.</li></ol></details>
@@ -252,11 +258,37 @@ function markGuess(){
 function lapse(w){const r=rec(w.h);r.lapses++;if(r.learned){r.last=0;r.streak=0;r.due=today()}}
 
 /* ---------- typing ---------- */
+/* ---------- pinyin ---------- */
+const TONE={a:"āáǎà",e:"ēéěè",i:"īíǐì",o:"ōóǒò",u:"ūúǔù","ü":"ǖǘǚǜ"};
+const pyFlat=s=>s.normalize("NFC").toLowerCase().replace(/u:/g,"ü").replace(/[\s'’\-·]/g,"");
+const pyBase=s=>pyFlat(s).normalize("NFD").replace(/u\u0308/g,"v").replace(/[\u0300-\u036f0-9]/g,"");
+// Tanda nada diletak pada a/e, kemudian o dalam "ou", selain itu vokal terakhir.
+function markSyl(s,t){
+  s=s.replace(/v/g,"ü");if(!(t>=1&&t<=4))return s;
+  const i=/[ae]/.test(s)?s.search(/[ae]/):s.includes("ou")?s.indexOf("o"):Math.max(...[..."iouü"].map(c=>s.lastIndexOf(c)));
+  return i<0?s:s.slice(0,i)+TONE[s[i]][t-1]+s.slice(i+1);
+}
+const pyMark=s=>pyFlat(s).replace(/([a-zü]+)([0-5])/g,(m,a,d)=>markSyl(a,+d)).replace(/v/g,"ü");
+// Terima ejaan alternatif (shéi/shuí) dan nada asal 不/一 (bù, yī) selain perubahan nada.
+const pyVariants=p=>[...new Set(p.split("/").flatMap(a=>[a,a.replace(/(^|\s)bú(?=\s)/g,"$1bù").replace(/(^|\s)y[íì](?=\s)/g,"$1yī")]).map(pyFlat))];
+const hasTone=v=>/[1-5]|[\u0300\u0301\u0304\u030c]/.test(v.normalize("NFD"));
+// "ok", "notone" (nada wajib tetapi tidak ditaip), "tone" (huruf betul, nada silap) atau "bad".
+function checkPy(v,w){
+  const exp=pyVariants(w.p),b=pyBase(v);
+  if(!exp.some(e=>pyBase(e)===b))return"bad";
+  if(!hasTone(v))return S.tones?"notone":"ok";
+  return exp.includes(pyMark(v))?"ok":"tone";
+}
+const PYHELP="Taip huruf sahaja (ü = v). Nada boleh ditaip sebagai nombor selepas setiap suku kata, contoh: ni3hao3.";
+const isPy=()=>tmode.startsWith("py");
+const isAud=()=>tmode==="audio"||tmode==="pya";
+const tonesBox=()=>`<label class="row small"><input type="checkbox" id="tones" ${S.tones?"checked":""}><span style="flex:1;min-width:0">Wajib taip nada (nombor 1–4, contoh ni3hao3)</span></label>`;
+const pyInput=id=>`<input id="${id}" class="hzin pyin" type="text" lang="en" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam pinyin" placeholder="contoh: ni3hao3">`;
 function typeShell(){
   if(typ.i>=typ.q.length){const n=typ.q.length;if(!n)return`<h1>Latihan selesai</h1><p class="muted">Semua soalan audio dilangkau.</p><button class="btn primary block" data-a="exit">Selesai</button>`;return`<h1>Latihan selesai</h1><div class="panel center"><p style="font-size:3rem;font-weight:700;color:var(--primary)">${n-typ.missed.length} / ${n}</p><p class="muted">betul pada cubaan pertama</p></div>${typ.missed.length?missedList(typ.missed)+'<button class="btn primary block" data-a="tagain">Ulang yang tersilap</button>':""}<button class="btn ${typ.missed.length?"":"primary"} block" data-a="tstart">Latihan baharu</button><button class="btn block" data-a="exit">Selesai</button>`}
   return`<div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted" id="tn"></span></div><div class="bar"><i id="tb"></i></div><div class="panel prompt" id="tp"></div>
-<form id="tform" class="stack tight"><input id="tin" class="hzin" type="text" lang="zh-CN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam aksara Cina" placeholder="在这里打字"><div id="tf" role="status" aria-live="polite"></div><button class="btn primary block" id="tgo">Semak</button></form>
-<button class="btn" data-a="treveal" id="trv">Tunjuk jawapan</button>${tmode==="audio"?'<button class="btn" data-a="tskip" id="tsk">Langkau audio ⏭</button>':""}`}
+<form id="tform" class="stack tight">${isPy()?pyInput("tin"):`<input id="tin" class="hzin" type="text" lang="zh-CN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Jawapan dalam aksara Cina" placeholder="在这里打字">`}<div id="tf" role="status" aria-live="polite"></div><button class="btn primary block" id="tgo">Semak</button></form>
+<button class="btn" data-a="treveal" id="trv">Tunjuk jawapan</button>${isAud()?'<button class="btn" data-a="tskip" id="tsk">Langkau audio ⏭</button>':""}${isPy()?`<p class="small muted">${PYHELP}</p>`:""}`}
 // Kemas kini di tempat supaya keyboard telefon kekal terbuka.
 function paintType(){
   if(!typ||typ.i>=typ.q.length||!$("tp"))return;
@@ -265,32 +297,47 @@ function paintType(){
   $("tp").innerHTML=tmode==="copy"?`<div lang="zh-CN" class="hz">${w.h}</div><div class="muted small">Taip semula perkataan ini</div>`
    :tmode==="pinyin"?`<div class="big">${w.p}</div><div class="muted">${w.m}</div>`
    :tmode==="meaning"?`<div class="big">${w.m}</div><div class="muted small">Taip dalam bahasa Cina (${w.h.length} aksara)</div>`
-   :`<button type="button" class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button><div class="muted small">${same?"Petunjuk: "+w.m:"Taip apa yang anda dengar"}</div>`;
+   :tmode==="pyh"?`<div lang="zh-CN" class="hz">${w.h}</div><div class="muted small">Taip pinyin perkataan ini</div>`
+   :tmode==="pym"?`<div class="big">${w.m}</div><div class="muted small">Taip pinyin perkataan Cinanya (${w.h.length} aksara)</div>`
+   :`<button type="button" class="btn" data-a="say" data-v="${w.h}">▶ Main sebutan</button><div class="muted small">${tmode==="pya"?"Taip pinyin yang anda dengar":same?"Petunjuk: "+w.m:"Taip apa yang anda dengar"}</div>`;
   $("tgo").textContent=typ.done?(typ.i<n-1?"Seterusnya":"Lihat keputusan"):"Semak";$("trv").hidden=typ.done;if($("tsk"))$("tsk").hidden=typ.done;
 }
 const answer=w=>`<span lang="zh-CN" class="hz">${w.h}</span><br>${w.p} · ${w.m}`;
-const skillOf=()=>tmode==="audio"?"listen":"type";
+const skillOf=()=>isAud()?"listen":isPy()?"pytype":"type";
 function miss(w){if(typ.tried)return;typ.tried=true;typ.missed.push(w);attempt(w,skillOf(),0);lapse(w);save()}
 const fb=(c,h)=>{$("tf").innerHTML=`<div class="fb ${c}">${h}</div>`};
 function nextType(){
   typ.i++;typ.done=typ.tried=false;
   if(typ.i>=typ.q.length){render();window.scrollTo(0,0);return}
   $("tin").value="";$("tin").readOnly=false;$("tf").innerHTML="";paintType();$("tin").focus();
-  if(tmode==="audio")speak(typ.q[typ.i].h);
+  if(isAud())speak(typ.q[typ.i].h);
 }
 function checkType(){
   if(typ.done)return nextType();
-  const w=typ.q[typ.i],v=$("tin").value.replace(/[\s。，？！.,?!'’]/g,"");
+  const w=typ.q[typ.i];
+  if(isPy())return checkPyType(w,$("tin").value.trim());
+  const v=$("tin").value.replace(/[\s。，？！.,?!'’]/g,"");
   if(!v)return fb("warn","Taip jawapan dahulu.");
   if(/[a-zA-Z]/.test(v))return fb("warn","Masih ada huruf rumi. Tukar ke keyboard Pinyin dan pilih aksara daripada senarai calon.");
   if(v===w.h||(tmode==="meaning"&&syn(v,w.h))){
-    typ.done=true;$("tin").readOnly=true;fb("ok",`<b>✓ Betul!</b><br>${answer(w)}`);paintType();
-    if(!typ.tried){attempt(w,skillOf(),1);quest("correct");S.typed++;gain(tmode==="copy"?5:15)}else gain(2);
-    return}
+    return typeOk(w)}
   miss(w);
   fb("bad",`<b>Belum tepat.</b> Anda taip:<br><span lang="zh-CN" class="hz">${[...v].map((c,i)=>`<span class="ch ${c===w.h[i]?"":"x"}">${esc(c)}</span>`).join("")}</span><br>Cuba lagi, atau tunjuk jawapan.`);
 }
-function startType(words){typ={q:words,i:0,done:false,tried:false,missed:[]};render();window.scrollTo(0,0);$("tin").focus();if(tmode==="audio")speak(typ.q[0].h)}
+function typeOk(w,extra){
+  typ.done=true;$("tin").readOnly=true;fb("ok",`<b>✓ Betul!</b><br>${answer(w)}${extra||""}`);paintType();
+  if(!typ.tried){attempt(w,skillOf(),1);quest("correct");S.typed++;gain(tmode==="copy"?5:tmode==="pyh"?10:15)}else gain(2);
+}
+function checkPyType(w,v){
+  if(!v)return fb("warn","Taip pinyin dahulu.");
+  if(/[\u3400-\u9fff]/.test(v))return fb("warn","Ini latihan pinyin. Tukar ke keyboard huruf rumi (ABC) dan taip bunyinya.");
+  const r=checkPy(v,w);
+  if(r==="notone")return fb("warn","Tambah nombor nada selepas setiap suku kata, contoh: ni3hao3.");
+  if(r==="ok")return typeOk(w,hasTone(v)?"<br><span class=\"small\">Nada pun tepat 🎵</span>":`<br><span class="small">Ingat nadanya: <b>${w.p}</b></span>`);
+  miss(w);
+  fb("bad",r==="tone"?`<b>Huruf betul, nada belum tepat.</b> Anda taip: <b>${esc(pyMark(v))}</b><br>Cuba lagi, atau tunjuk jawapan.`:`<b>Belum tepat.</b> Anda taip: <b>${esc(v)}</b><br>Cuba lagi, atau tunjuk jawapan.`);
+}
+function startType(words){typ={q:words,i:0,done:false,tried:false,missed:[]};render();window.scrollTo(0,0);$("tin").focus();if(isAud())speak(typ.q[0].h)}
 
 /* ---------- render & events ---------- */
 function render(){
@@ -341,7 +388,7 @@ function clean(x){
   for(const h in x.w)if(byH[h]){const r=x.w[h]||{};out.w[h]={learned:!!r.learned,last:[0,1,2].includes(r.last)?r.last:null,streak:num(r.streak),due:Number.isFinite(r.due)?r.due:null,lapses:num(r.lapses),n:num(r.n),ok:num(r.ok)}}
   for(const[k]of SKILLS)if(Array.isArray(x.sk[k]))out.sk[k]=[num(x.sk[k][0]),num(x.sk[k][1])];
   for(const d in x.days)out.days[num(+d)]=num(x.days[d]);
-  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.dwrite=x.dwrite!==false;out.dtype=x.dtype!==false;out.coins=num(x.coins);out.bestScore=num(x.bestScore);
+  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.dpy=x.dpy!==false;out.tones=!!x.tones;out.dtype=x.dtype!==false;out.coins=num(x.coins);out.bestScore=num(x.bestScore);
   out.owned=THEMES.map(t=>t[0]).filter(k=>k==="oren"||(Array.isArray(x.owned)&&x.owned.includes(k)));out.theme=out.owned.includes(x.theme)?x.theme:"oren";
   out.drills=(Array.isArray(x.drills)?x.drills:[]).slice(-60).map(d=>({d:num(d.d),l:[0,1,2].includes(d.l)?d.l:0,acc:num(d.acc),m:["🥇","🥈","🥉"].includes(d.m)?d.m:"🥉",s:num(d.s)}));
   if(x.goal&&Number.isFinite(x.goal.date))out.goal={date:x.goal.date,reward:String(x.goal.reward||"").slice(0,60)};out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;out.hero=cleanHero(x.hero);return out;
@@ -349,6 +396,7 @@ function clean(x){
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="audioq"){S.audio=t.checked;save()}
+  else if(t.id==="tones"){S.tones=t.checked;save()}
   else if(t.id==="setsel"){setSel=+t.value;render()}
   else if(t.id==="scope"){scope=t.value;render()}
   else if(t.id==="imp"&&t.files[0])t.files[0].text().then(s=>{pendingImport=clean(JSON.parse(s));if(!pendingImport)throw 0;render()}).catch(()=>toast("Fail itu bukan sandaran Hanzi Daily."));

@@ -7,7 +7,7 @@ Belajar 300 perkataan HSK 1 (silibus HSK 3.0, 2025) dalam Bahasa Melayu. PWA sta
 - `game.js` — misi, sasaran, Drill dan ganjaran
 - `hero.js` — wira chibi (watak asal), senjata, upgrade dan perisai yang bertukar ikut senjata; semua lukisan SVG buatan sendiri
 - `sw.js` — mod luar talian
-- `hanzi-writer.min.js` — [Hanzi Writer](https://github.com/chanind/hanzi-writer) (MIT, lihat `LICENSE-hanzi-writer.txt`)
-- `strokes.json` — data stroke daripada hanzi-writer-data / Make Me a Hanzi (Arphic Public License, lihat `ARPHICPL.TXT`)
+
+Latihan menulis stroke telah dibuang. Fokus app ialah menaip: taip Hanzi dengan keyboard Pinyin, dan taip pinyin (huruf rumi, nada pilihan dengan nombor 1–4) untuk menghafal bunyi.
 
 Terjemahan, contoh ayat dan trik ingatan ditulis dengan bantuan AI dan belum disemak oleh penutur asli. Trik ingatan bukan asal-usul aksara.

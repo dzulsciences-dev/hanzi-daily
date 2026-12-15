@@ -5,7 +5,7 @@ const OVR={"觉得":{"得":["de","(akhiran) dapat"],"觉":["jué","sedar, rasa"]
 const SYN=[["这里","这儿"],["那里","那儿"],["哪里","哪儿"],["星期日","星期天"],["睡","睡觉"],["汉语","中文"],["病","生病"]];
 const pic=w=>`<div class="pic" role="img" aria-label="Gambaran: ${w.m}">${PICS[w.h]}</div>`;
 const syn=(a,b)=>a===b||SYN.some(g=>g.includes(a)&&g.includes(b));
-const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"],["write","Menulis"]];
+const SKILLS=[["meaning","Faham maksud"],["sentence","Lengkapkan ayat"],["hanzi","Pilih Hanzi"],["pinyin","Pinyin"],["type","Menaip"],["listen","Mendengar"]];
 
 /* ---------- storage ---------- */
 const KEY="hanzi-daily-v2";
@@ -29,9 +29,10 @@ function dayStreak(){let d=today(),n=0;if(!S.days[d])d--;while(S.days[d]){n++;d-
 function bestStreak(){let b=0,n=0,p=null;Object.keys(S.days).map(Number).sort((a,b)=>a-b).forEach(d=>{n=p===d-1?n+1:1;p=d;b=Math.max(b,n)});return b}
 let toastT;
 function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600)}
-function gain(xp){
+// Setiap latihan beri XP dan syiling. Lalai: 1 syiling bagi setiap 5 XP.
+function gain(xp,coins=Math.floor(xp/5)){
   const before=levelOf(S.xp).l,d=today(),had=S.days[d]||0,got=BADGES.filter(b=>b[3]()).length;
-  S.xp+=xp;S.days[d]=had+xp;save();
+  S.xp+=xp;S.coins=(S.coins||0)+coins;S.days[d]=had+xp;save();
   const l=levelOf(S.xp).l;
   if(l>before)toast(`Naik tahap! Tahap ${l} · ${title(l)}`);
   else if(had<GOAL&&S.days[d]>=GOAL)toast("Matlamat harian tercapai!");
@@ -231,7 +232,7 @@ function quizView(){
   return`<div class="stack quizq"><div class="row between"><button class="btn" data-a="exit">← Tamat</button><span class="muted">Soalan ${quiz.i+1} / ${n} · Markah ${quiz.score}</span></div>${bar((quiz.i+(done?1:0))/n)}<h2>${T.ask}</h2>
 ${prompt}${note()}
 <div class="opts">${o.map((x,k)=>`<button class="${T.opt==="h"?"hz":""} ${done?(x===w?"ok":x.h===quiz.pick?"no":""):""}" data-a="ans" data-v="${k}" ${done?"disabled":""}>${x[T.opt]}${done&&x===w?" ✓":done&&x.h===quiz.pick?" ✗":""}</button>`).join("")}</div>
-${done?`<div class="fb ${good?"ok":"bad"} center" role="status"><b>${good?"✓ Betul!":"✗ Salah. Jawapan betul:"}</b><br><span lang="zh-CN" class="hz">${w.h}</span><br>${w.p} · ${w.m}</div>
+${done?`<div class="fb ${good?"ok":"bad"} center" role="status"><b>${good?"✓ Betul! +2 🪙":"✗ Salah. Jawapan betul:"}</b><br><span lang="zh-CN" class="hz">${w.h}</span><br>${w.p} · ${w.m}</div>
 <button class="btn primary block" id="qn" data-a="qnext">${quiz.i<n-1?"Soalan seterusnya":"Lihat markah"}</button>
 ${pic(w)}
 <div class="panel ex"><p lang="zh-CN" class="hz">${w.ex}</p><p>${w.exp}</p><p class="muted">${w.exm}</p></div>
@@ -242,7 +243,7 @@ function answerQuiz(k){
   const q=quiz.qs[quiz.i],w=q.w,x=q.o[k],good=x===w,s=nextStreak(w.h),r=rec(w.h);quiz.pick=x.h;
   attempt(w,QT[q.t].sk,good?1:0);if(!r.learned){r.learned=true;quest("learn")}if(good)quest("correct");
   if(good){quiz.score++;r.streak=s;r.last=2;r.due=today()+gap(s);gain(10)}
-  else{quiz.missed.push(w);r.streak=0;r.last=0;r.lapses++;r.due=today();gain(2)}
+  else{quiz.missed.push(w);r.streak=0;r.last=0;r.lapses++;r.due=today();gain(2,0)}
 }
 // Jawapan yang diteka dianggap "ragu-ragu": ulang esok dan dikira separuh.
 function markGuess(){
@@ -284,8 +285,8 @@ function checkType(){
   if(!v)return fb("warn","Taip jawapan dahulu.");
   if(/[a-zA-Z]/.test(v))return fb("warn","Masih ada huruf rumi. Tukar ke keyboard Pinyin dan pilih aksara daripada senarai calon.");
   if(v===w.h||(tmode==="meaning"&&syn(v,w.h))){
-    typ.done=true;$("tin").readOnly=true;fb("ok",`<b>✓ Betul!</b><br>${answer(w)}`);paintType();
-    if(!typ.tried){attempt(w,skillOf(),1);quest("correct");S.typed++;gain(tmode==="copy"?5:15)}else gain(2);
+    typ.done=true;$("tin").readOnly=true;const c=typ.tried?0:tmode==="copy"?1:3;fb("ok",`<b>✓ Betul!${c?" +"+c+" 🪙":""}</b><br>${answer(w)}`);paintType();
+    if(!typ.tried){attempt(w,skillOf(),1);quest("correct");S.typed++;gain(tmode==="copy"?5:15)}else gain(2,0);
     return}
   miss(w);
   fb("bad",`<b>Belum tepat.</b> Anda taip:<br><span lang="zh-CN" class="hz">${[...v].map((c,i)=>`<span class="ch ${c===w.h[i]?"":"x"}">${esc(c)}</span>`).join("")}</span><br>Cuba lagi, atau tunjuk jawapan.`);
@@ -341,7 +342,7 @@ function clean(x){
   for(const h in x.w)if(byH[h]){const r=x.w[h]||{};out.w[h]={learned:!!r.learned,last:[0,1,2].includes(r.last)?r.last:null,streak:num(r.streak),due:Number.isFinite(r.due)?r.due:null,lapses:num(r.lapses),n:num(r.n),ok:num(r.ok)}}
   for(const[k]of SKILLS)if(Array.isArray(x.sk[k]))out.sk[k]=[num(x.sk[k][0]),num(x.sk[k][1])];
   for(const d in x.days)out.days[num(+d)]=num(x.days[d]);
-  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.dwrite=x.dwrite!==false;out.dtype=x.dtype!==false;out.coins=num(x.coins);out.bestScore=num(x.bestScore);
+  out.xp=num(x.xp);out.perfect=num(x.perfect);out.typed=num(x.typed);out.audio=x.audio!==false;out.dtype=x.dtype!==false;out.coins=num(x.coins);out.bestScore=num(x.bestScore);
   out.owned=THEMES.map(t=>t[0]).filter(k=>k==="oren"||(Array.isArray(x.owned)&&x.owned.includes(k)));out.theme=out.owned.includes(x.theme)?x.theme:"oren";
   out.drills=(Array.isArray(x.drills)?x.drills:[]).slice(-60).map(d=>({d:num(d.d),l:[0,1,2].includes(d.l)?d.l:0,acc:num(d.acc),m:["🥇","🥈","🥉"].includes(d.m)?d.m:"🥉",s:num(d.s)}));
   if(x.goal&&Number.isFinite(x.goal.date))out.goal={date:x.goal.date,reward:String(x.goal.reward||"").slice(0,60)};out.quiz=typeof x.quiz==="string"?x.quiz.slice(0,12):null;out.hero=cleanHero(x.hero);return out;
